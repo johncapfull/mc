@@ -65,30 +65,36 @@ Make symlink:
 
 ## Фичи
 
-- +Просмотр картинок во вьюере (F3) для iTerm2, через inline images (OSC 1337).
-  Включается в `~/.config/mc/mc.ext.ini` флагом `%view{img}`:
-  ```
-  [Include/image]
-  View=%view{img}
-  ```
-  Можно и через команду: `View=%view{img} some-converter %f` (её stdout должен быть картинкой).
-  Код: `mcview_display_img()` в `src/viewer/display.c`. Картинка рисуется мимо slang,
-  поэтому перед отправкой проверяем `tty_region_is_blank()` / `tty_get_touch_count()` (lib/tty),
-  чтобы не слать её повторно на каждую перерисовку. Режим не "липкий": сбрасывается после просмотра.
-  Не работает: в tmux/screen, в Ghostty (там kitty graphics protocol), в панели быстрого просмотра.
-
 - Тоггл коммандлайна [in progress] 
-- Пофиксить сортировку без учета регистра, и чтобы файлы с префиксом `_...` нормально были вверху
+
 - Find: сделать строку поиска контента под строкой имени файла, а не справа
   (это в диалоге find)
 - Клик третьей копкой мыши переходит по текущему выбранному, чтобы колесиком навигироваться
-- CopyToClipboard в редакторе по alt+c, который забинжен на cmd+c в iterm (это сделано?)
 
-- MC тормозит на старте, тут воркэраунд есть
+- +MC тормозит на старте, тут воркэраунд есть
+  Вроде пофиксили, пока не воспроизводилось
   https://github.com/MidnightCommander/mc/issues/4625
 
 
+- +Сортировка без учета регистра: 
+    (`str_utf8_create_key_nocase()` в `lib/strutil/strutilutf8.c`).
+    Тикеты в оригинальном гитхабе: #1978, #2330, #1894.
+
+- +Просмотр картинок во вьюере (F3) для iTerm2, через inline images (OSC 1337).
+    Включается в `~/.config/mc/mc.ext.ini` флагом `%view{img}`:
+    ```
+    [Include/image]
+    View=%view{img}
+    ```
+    Можно и через команду: `View=%view{img} some-converter %f` (её stdout должен быть картинкой).
+    Код: `mcview_display_img()` в `src/viewer/display.c`. Картинка рисуется мимо slang,
+    поэтому перед отправкой проверяем `tty_region_is_blank()` / `tty_get_touch_count()` (lib/tty),
+    чтобы не слать её повторно на каждую перерисовку. Режим сбрасывается после просмотра.
+
+- +CopyToClipboard в редакторе по alt+c, который забинжен на cmd+c в iterm
+
 - +Выпилен `use_persistent_buffer`, чтобы не висло (все равно общий буфер для cmdbar / ctrl+o не работает)
+
 - +Xcode project (delme) -> deprecated, переехали в саблайм + clangd.
 
 ## Где установлен в homebrew?

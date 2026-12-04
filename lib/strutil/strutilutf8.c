@@ -1363,76 +1363,62 @@ str_utf8_caseprefix (const char *text, const char *prefix)
 
 /* --------------------------------------------------------------------------------------------- */
 
+/* jay mc: case insensitive key is the case folded and normalized name, compared bytewise
+ * (like the case sensitive one).
+ *
+ * Upstream uses locale collation here (g_utf8_collate_key), which ignores punctuation,
+ * so "_build" is sorted as "build", "__init__.py" as "init", "!config" is mixed with "config"
+ * (upstream issues #1978, #2330). With bytewise comparison the order is predictable:
+ * punctuation like "!+-." < digits < "_" < letters; accented letters are decomposed by
+ * normalization and go right after their base letter. */
+
+static char *
+str_utf8_create_key_nocase (const char *text)
+{
+    GString *fold;
+    const char *start = text;
+    const char *end;
+    char *result;
+
+    fold = g_string_sized_new (32);
+
+    while (start[0] != '\0')
+    {
+        gboolean valid;
+
+        valid = g_utf8_validate (start, -1, &end);
+        if (end != start)
+        {
+            char *tmp;
+
+            tmp = g_utf8_casefold (start, end - start);
+            g_string_append (fold, tmp);
+            g_free (tmp);
+        }
+        if (valid)
+            break;
+        /* keep invalid byte as is */
+        g_string_append_c (fold, end[0]);
+        start = end + 1;
+    }
+
+    result = str_utf8_normalize (fold->str);
+    g_string_free (fold, TRUE);
+    return result;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
 static char *
 str_utf8_create_key_gen (const char *text, gboolean case_sen,
                          gchar *(*keygen) (const gchar *text, gssize size))
 {
-    char *result;
+    (void) keygen;
 
     if (case_sen)
-        result = str_utf8_normalize (text);
-    else
-    {
-        gboolean dot;
-        GString *fixed;
-        const char *start, *end;
-        char *fold, *key;
+        return str_utf8_normalize (text);
 
-        dot = text[0] == '.';
-        fixed = g_string_sized_new (16);
-
-        if (!dot)
-            start = text;
-        else
-        {
-            start = text + 1;
-            g_string_append_c (fixed, '.');
-        }
-
-        while (!g_utf8_validate (start, -1, &end) && start[0] != '\0')
-        {
-            if (start != end)
-            {
-                fold = g_utf8_casefold (start, end - start);
-                key = keygen (fold, -1);
-                g_string_append (fixed, key);
-                g_free (key);
-                g_free (fold);
-            }
-            g_string_append_c (fixed, end[0]);
-            start = end + 1;
-        }
-
-        if (start == text)
-        {
-            fold = g_utf8_casefold (start, -1);
-            result = keygen (fold, -1);
-            g_free (fold);
-            g_string_free (fixed, TRUE);
-        }
-        else if (dot && (start == text + 1))
-        {
-            fold = g_utf8_casefold (start, -1);
-            key = keygen (fold, -1);
-            g_string_append (fixed, key);
-            g_free (key);
-            g_free (fold);
-            result = g_string_free (fixed, FALSE);
-        }
-        else
-        {
-            if (start[0] != '\0' && start != end)
-            {
-                fold = g_utf8_casefold (start, end - start);
-                key = keygen (fold, -1);
-                g_string_append (fixed, key);
-                g_free (key);
-                g_free (fold);
-            }
-            result = g_string_free (fixed, FALSE);
-        }
-    }
-    return result;
+    return str_utf8_create_key_nocase (text);
 }
 
 /* --------------------------------------------------------------------------------------------- */
