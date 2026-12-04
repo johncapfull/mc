@@ -1,13 +1,20 @@
 # jay_mc
 
 Это мой личный форк репозитория mc из `https://github.com/johncapfull/mc/tree/master`
-
-Рабочий бранч: jcm (раньше был jcdev)
-Последний релизный тег: tags/4.8.33
-
 Проект mc.sublime-project, сконфигурирован вместе с clangd.
 
-> Статус: собран и используется
+Статус: собран и используется
+
+## Что это за бранч и репо?
+
+Рабочий бранч: jcm
+Последний релизный тег: tags/4.8.33
+
+В него я периодически руками подсасываю апстрим по релизным тегам
+Последний релизный тег, который был подсосан: `4.8.32`
+
+По факту решил на этом бранче и остановиться вообще, то есть не тащить больше изменения из апстрима.
+
 
 ## Как собрать
 
@@ -28,8 +35,9 @@ make
 ```
 
 ## Подменяем нашим mc хоумбрющный
+Make symlink:
 ```
-cp -rf ./src/mc /opt/homebrew/Cellar/midnight-commander/4.8.33/libexec/bin
+ ./src/mc -> /opt/homebrew/Cellar/midnight-commander/4.8.33/libexec/bin/mc
 ```
 
 ## Как понять и найти инфу с чем собирали
@@ -57,6 +65,18 @@ cp -rf ./src/mc /opt/homebrew/Cellar/midnight-commander/4.8.33/libexec/bin
 
 ## Фичи
 
+- +Просмотр картинок во вьюере (F3) для iTerm2, через inline images (OSC 1337).
+  Включается в `~/.config/mc/mc.ext.ini` флагом `%view{img}`:
+  ```
+  [Include/image]
+  View=%view{img}
+  ```
+  Можно и через команду: `View=%view{img} some-converter %f` (её stdout должен быть картинкой).
+  Код: `mcview_display_img()` в `src/viewer/display.c`. Картинка рисуется мимо slang,
+  поэтому перед отправкой проверяем `tty_region_is_blank()` / `tty_get_touch_count()` (lib/tty),
+  чтобы не слать её повторно на каждую перерисовку. Режим не "липкий": сбрасывается после просмотра.
+  Не работает: в tmux/screen, в Ghostty (там kitty graphics protocol), в панели быстрого просмотра.
+
 - Тоггл коммандлайна [in progress] 
 - Пофиксить сортировку без учета регистра, и чтобы файлы с префиксом `_...` нормально были вверху
 - Find: сделать строку поиска контента под строкой имени файла, а не справа
@@ -80,11 +100,6 @@ cp -rf ./src/mc /opt/homebrew/Cellar/midnight-commander/4.8.33/libexec/bin
 Формула:
 https://github.com/Homebrew/homebrew-core/blob/b7f2319966f1b601c21fcd7b9b412f8cf25593f3/Formula/m/midnight-commander.rb
 
-## Что это за бранч и репо?
-
-
-В него я периодически руками подсасываю апстрим по релизным тегам
-Последний релизный тег, который был подсосан: `4.8.32`
 
 ## Как делал конфиг clangd
 ```
@@ -95,8 +110,6 @@ bear -- make
 ```
 
 ## Подсос тегов из апстрима
-
-
 Например, мы хотим поднять jcdev до уровня релиза 4.8.32. Как сделать:
 ```
 git fetch --tags upstream
@@ -105,7 +118,6 @@ git checkout tags/4.8.33 -b release-4.8.33
 # git checkout tags/4.8.32 -b release-4.8.32
 
 ```
-
 
 Как был добавлен апстрим сюда (сделано ранее):
 `git remote add upstream git@github.com:MidnightCommander/mc.git`

@@ -702,6 +702,11 @@ check_format_view (const char *p)
                     mcview_global_flags.nroff = FALSE;
                     q += 5;
                 }
+                else if (strncmp (q, "img", 3) == 0)
+                {
+                    mcview_global_flags.img = TRUE;
+                    q += 2;
+                }
             }
             if (*q == '}')
                 q++;

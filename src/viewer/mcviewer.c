@@ -35,6 +35,7 @@
 
 #include <config.h>
 #include <errno.h>
+#include <unistd.h>
 
 #include "lib/global.h"
 #include "lib/tty/tty.h"
@@ -54,14 +55,16 @@ mcview_mode_flags_t mcview_global_flags = {
     .wrap = TRUE,
     .hex = FALSE,
     .magic = TRUE,
-    .nroff = FALSE
+    .nroff = FALSE,
+    .img = FALSE
 };
 
 mcview_mode_flags_t mcview_altered_flags = {
     .wrap = FALSE,
     .hex = FALSE,
     .magic = FALSE,
-    .nroff = FALSE
+    .nroff = FALSE,
+    .img = FALSE
 };
 
 gboolean mcview_remember_file_position = FALSE;
@@ -224,6 +227,8 @@ mcview_new (const WRect *r, gboolean is_panel)
         mcview_toggle_nroff_mode (view);
     if (mcview_global_flags.wrap)
         mcview_toggle_wrap_mode (view);
+    if (mcview_global_flags.img)
+        mcview_toggle_img_mode (view);      //< Это должно быть до magic, тк magic сбрасывает флаги
     if (mcview_global_flags.magic)
         mcview_toggle_magic_mode (view);
 
@@ -255,6 +260,7 @@ mcview_viewer (const char *command, const vfs_path_t *file_vpath, int start_line
     r = vw->rect;
     r.lines--;
     lc_mcview = mcview_new (&r, FALSE);
+
     group_add_widget_autopos (g, lc_mcview, WPOS_KEEP_ALL, NULL);
 
     b = WIDGET (buttonbar_new ());
@@ -289,6 +295,8 @@ mcview_load (WView *view, const char *command, const char *file, int start_line,
     vfs_path_t *vpath = NULL;
 
     g_assert (view->bytes_per_line != 0);
+
+    mcview_img_free (view);
 
     view->filename_vpath = vfs_path_from_str (file);
 

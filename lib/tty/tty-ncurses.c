@@ -87,6 +87,9 @@
 /* We use our own cursor coordinates to support partially visible widgets */
 static int mc_curs_row, mc_curs_col;
 
+/* Number of full screen redraws, see tty_get_touch_count() */
+static unsigned int touch_count = 0;
+
 /* --------------------------------------------------------------------------------------------- */
 /*** file scope functions ************************************************************************/
 /* --------------------------------------------------------------------------------------------- */
@@ -441,6 +444,29 @@ void
 tty_touch_screen (void)
 {
     touchwin (stdscr);
+    touch_count++;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+unsigned int
+tty_get_touch_count (void)
+{
+    return touch_count;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+gboolean
+tty_region_is_blank (int y, int x, int rows, int cols)
+{
+    int row, col;
+
+    for (row = y; row < y + rows; row++)
+        for (col = x; col < x + cols; col++)
+            if ((mvinch (row, col) & A_CHARTEXT) != ' ')
+                return FALSE;
+    return TRUE;
 }
 
 /* --------------------------------------------------------------------------------------------- */

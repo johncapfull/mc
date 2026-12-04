@@ -496,9 +496,12 @@ view_file_at_line (const vfs_path_t *filename_vpath, gboolean plain_view, gboole
             changed_flags.magic = TRUE;
         if (mcview_global_flags.nroff)
             changed_flags.nroff = TRUE;
+        if (mcview_global_flags.img)
+            changed_flags.img = TRUE;
         mcview_global_flags.hex = FALSE;
         mcview_global_flags.magic = FALSE;
         mcview_global_flags.nroff = FALSE;
+        mcview_global_flags.img = FALSE;
 
         ret = mcview_viewer (NULL, filename_vpath, start_line, search_start, search_end);
 
@@ -508,6 +511,8 @@ view_file_at_line (const vfs_path_t *filename_vpath, gboolean plain_view, gboole
             mcview_global_flags.magic = TRUE;
         if (changed_flags.nroff && !mcview_altered_flags.nroff)
             mcview_global_flags.nroff = TRUE;
+        if (changed_flags.img && !mcview_altered_flags.img)
+            mcview_global_flags.img = TRUE;
 
         dialog_switch_process_pending ();
     }

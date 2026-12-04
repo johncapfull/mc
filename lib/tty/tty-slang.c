@@ -87,6 +87,9 @@ static gboolean no_slang_delay;
 
 static gboolean slsmg_active = FALSE;
 
+/* Number of full screen redraws, see tty_get_touch_count() */
+static unsigned int touch_count = 0;
+
 /* This table describes which capabilities we want and which values we
  * assign to them.
  */
@@ -388,6 +391,7 @@ tty_change_screen_size (void)
     SLtt_get_screen_size ();
     if (slsmg_active)
         SLsmg_reinit_smg ();
+    touch_count++;
 
 #ifdef ENABLE_SUBSHELL
     if (mc_global.tty.use_subshell)
@@ -405,6 +409,7 @@ tty_reset_prog_mode (void)
     SLsmg_init_smg ();
     slsmg_active = TRUE;
     SLsmg_touch_lines (0, LINES);
+    touch_count++;
 }
 
 /* --------------------------------------------------------------------------------------------- */
@@ -514,6 +519,48 @@ void
 tty_touch_screen (void)
 {
     SLsmg_touch_lines (0, LINES);
+    touch_count++;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+/** Number of full screen redraws requested so far */
+
+unsigned int
+tty_get_touch_count (void)
+{
+    return touch_count;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+/** TRUE if the region contains only spaces in the virtual screen */
+
+gboolean
+tty_region_is_blank (int y, int x, int rows, int cols)
+{
+    SLsmg_Char_Type *buf;
+    const int save_row = SLsmg_get_row ();
+    const int save_col = SLsmg_get_column ();
+    gboolean blank = TRUE;
+    int row;
+
+    if (rows <= 0 || cols <= 0)
+        return TRUE;
+
+    buf = g_new (SLsmg_Char_Type, cols);
+
+    for (row = y; blank && row < y + rows; row++)
+    {
+        unsigned int i, n;
+
+        SLsmg_gotorc (row, x);
+        n = SLsmg_read_raw (buf, (unsigned int) cols);
+        for (i = 0; blank && i < n; i++)
+            blank = buf[i].nchars == 0 || (buf[i].nchars == 1 && buf[i].wchars[0] == ' ');
+    }
+
+    g_free (buf);
+    SLsmg_gotorc (save_row, save_col);
+    return blank;
 }
 
 /* --------------------------------------------------------------------------------------------- */

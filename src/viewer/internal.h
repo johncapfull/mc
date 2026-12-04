@@ -190,6 +190,14 @@ struct WView
     int *dir_idx;               /* Index of current file in dir structure.
                                  * Pointer is used here as reference to WPanel::dir::count */
     vfs_path_t *ext_script;     /* Temporary script file created by regex_command_for() */
+
+    /* Image mode (iTerm2 inline images, OSC 1337) */
+    char *img_b64;              /* Base64-encoded image data, NULL if not loaded yet */
+    size_t img_size;            /* Size of the raw image data in bytes */
+    const char *img_error;      /* Why the image can't be shown, NULL if OK */
+    gboolean img_shown;         /* The image was sent to the terminal and is still there */
+    unsigned int img_shown_touch;       /* tty_get_touch_count() when it was sent */
+    WRect img_shown_rect;       /* Where (screen area, 1-based) it was sent */
 };
 
 typedef struct mcview_nroff_struct
@@ -230,6 +238,7 @@ void mcview_ascii_move_up (WView * view, off_t lines);
 void mcview_ascii_moveto_bol (WView * view);
 void mcview_ascii_moveto_eol (WView * view);
 
+
 #ifdef MC_ENABLE_DEBUGGING_CODE
 void mcview_ccache_dump (WView * view);
 #endif
@@ -264,6 +273,8 @@ void mcview_compute_areas (WView * view);
 void mcview_update_bytes_per_line (WView * view);
 void mcview_display_toggle_ruler (WView * view);
 void mcview_display_clean (WView * view);
+void mcview_display_img (WView * view);
+void mcview_img_free (WView * view);
 void mcview_display_ruler (WView * view);
 
 /* growbuf.c: */
@@ -287,6 +298,8 @@ void mcview_toggle_magic_mode (WView * view);
 void mcview_toggle_wrap_mode (WView * view);
 void mcview_toggle_nroff_mode (WView * view);
 void mcview_toggle_hex_mode (WView * view);
+void mcview_toggle_img_mode (WView * view);
+
 void mcview_init (WView * view);
 void mcview_done (WView * view);
 #ifdef HAVE_CHARSET

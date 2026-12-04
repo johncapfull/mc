@@ -39,6 +39,7 @@
 #include <sys/types.h>
 
 #include "lib/global.h"
+#include "lib/tty/tty.h"          /* tty_touch_screen() */
 #include "lib/vfs/vfs.h"
 #include "lib/strutil.h"
 #include "lib/util.h"           /* save_file_position() */
@@ -149,6 +150,23 @@ mcview_toggle_hex_mode (WView *view)
 /* --------------------------------------------------------------------------------------------- */
 
 void
+mcview_toggle_img_mode (WView *view)
+{
+    view->mode_flags.img = !view->mode_flags.img;
+    if (!view->mode_flags.img)
+    {
+        /* slang doesn't know about the image: force full redraw to erase it */
+        mcview_img_free (view);
+        tty_touch_screen ();
+    }
+    view->dpy_wrap_dirty = TRUE;
+    view->dpy_bbar_dirty = TRUE;
+    view->dirty++;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+void
 mcview_init (WView *view)
 {
     size_t i;
@@ -214,6 +232,13 @@ mcview_done (WView *view)
 
     /* Write back the global viewer mode */
     mcview_global_flags = view->mode_flags;
+    /* Image mode is never sticky, see exec_extension_view() */
+    mcview_global_flags.img = FALSE;
+
+    /* The image was drawn behind slang's back: force full redraw to erase it */
+    if (view->img_b64 != NULL)
+        tty_touch_screen ();
+    mcview_img_free (view);
 
     /* Free memory used by the viewer */
     /* view->widget needs no destructor */

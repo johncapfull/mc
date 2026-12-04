@@ -380,6 +380,7 @@ exec_extension_view (void *target, char *cmd, const vfs_path_t *filename_vpath, 
         /* *INDENT-ON* */
     };
 
+    // Все флаги которые поменяются во время работы вьюера должны быть восстановлены тут
     mcview_mode_flags_t changed_flags;
 
     mcview_clear_mode_flags (&changed_flags);
@@ -390,15 +391,18 @@ exec_extension_view (void *target, char *cmd, const vfs_path_t *filename_vpath, 
     if (def_flags.nroff != mcview_global_flags.nroff)
         changed_flags.nroff = TRUE;
 
-    if (target == NULL)
+    if (target == NULL) {
         mcview_viewer (cmd, filename_vpath, start_line, 0, 0);
-    else
+    } else {
         mcview_load ((WView *) target, cmd, vfs_path_as_str (filename_vpath), start_line, 0, 0);
+    }
 
     if (changed_flags.hex && !mcview_altered_flags.hex)
         mcview_global_flags.hex = def_flags.hex;
     if (changed_flags.nroff && !mcview_altered_flags.nroff)
         mcview_global_flags.nroff = def_flags.nroff;
+    /* Image mode is never sticky: it's turned on only by %view{img} for the current file */
+    mcview_global_flags.img = FALSE;
 
     dialog_switch_process_pending ();
 }

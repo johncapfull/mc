@@ -106,6 +106,9 @@ extern int tty_baudrate (void);
 
 extern int tty_reset_screen (void);
 extern void tty_touch_screen (void);
+/* jay mc: support for drawing over the screen behind the back of slang/ncurses (images) */
+extern unsigned int tty_get_touch_count (void);
+extern gboolean tty_region_is_blank (int y, int x, int rows, int cols);
 
 extern void tty_gotoyx (int y, int x);
 extern void tty_getyx (int *py, int *px);

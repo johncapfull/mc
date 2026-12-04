@@ -23,6 +23,7 @@ typedef struct
     gboolean hex;               /* Plainview or hexview */
     gboolean magic;             /* Preprocess the file using external programs */
     gboolean nroff;             /* Nroff-style highlighting */
+    gboolean img;               /* Image-mode (print to stdout as is for imgcat-like things) */
 } mcview_mode_flags_t;
 
 /*** global variables defined in .c file *********************************************************/

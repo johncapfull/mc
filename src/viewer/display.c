@@ -35,6 +35,10 @@
 
 #include <config.h>
 #include <inttypes.h>           /* uintmax_t */
+#include <errno.h>
+#include <stdlib.h>             /* getenv */
+#include <string.h>
+#include <unistd.h>             /* write */
 
 #include "lib/global.h"
 #include "lib/skin.h"
@@ -57,6 +61,9 @@
 /*** file scope macro definitions ****************************************************************/
 
 #define BUF_TRUNC_LEN 5         /* The length of the line displays the file size */
+
+/* Max size of an image to send to the terminal */
+#define IMG_MAX_SIZE (64 * 1024 * 1024)
 
 /*** file scope type declarations ****************************************************************/
 
@@ -249,6 +256,8 @@ mcview_display (WView *view)
 {
     if (view->mode_flags.hex)
         mcview_display_hex (view);
+    else if (view->mode_flags.img)
+        mcview_display_img (view);
     else
         mcview_display_text (view);
     mcview_display_status (view);
@@ -398,6 +407,192 @@ mcview_display_ruler (WView *view)
         }
     }
     tty_setcolor (VIEW_NORMAL_COLOR);
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------------------------------------- */
+/* Image mode: the data is sent to the terminal as an iTerm2 inline image (OSC 1337).
+ *
+ * slang knows nothing about the image: from its point of view the data area is blank.
+ * So the area is cleared and flushed first, then the image is written directly to the
+ * terminal on top of it. Cells slang redraws later (e.g. on exit) replace the image. */
+
+static gboolean
+mcview_img_terminal_supported (void)
+{
+    const char *p;
+
+    /* tmux and screen need passthrough wrapping, not supported yet */
+    if (getenv ("TMUX") != NULL || getenv ("STY") != NULL)
+        return FALSE;
+
+    p = getenv ("LC_TERMINAL");
+    if (p != NULL && strcmp (p, "iTerm2") == 0)
+        return TRUE;
+
+    p = getenv ("TERM_PROGRAM");
+    return (p != NULL && strcmp (p, "iTerm.app") == 0);
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+static void
+mcview_img_load (WView *view)
+{
+    GByteArray *data;
+    off_t i;
+    int c;
+
+    data = g_byte_array_sized_new (64 * 1024);
+
+    /* Works for any datasource: file, vfs, output of a command */
+    for (i = 0; mcview_get_byte (view, i, &c); i++)
+    {
+        guint8 b = (guint8) c;
+
+        if (i >= IMG_MAX_SIZE)
+        {
+            view->img_error = _("Image is too large");
+            g_byte_array_free (data, TRUE);
+            return;
+        }
+        g_byte_array_append (data, &b, 1);
+    }
+
+    if (data->len == 0)
+        view->img_error = _("No image data");
+    else
+    {
+        view->img_size = data->len;
+        view->img_b64 = g_base64_encode (data->data, data->len);
+    }
+
+    g_byte_array_free (data, TRUE);
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+static void
+mcview_img_write_tty (const char *buf, size_t len)
+{
+    while (len > 0)
+    {
+        ssize_t n;
+
+        n = write (STDOUT_FILENO, buf, len);
+        if (n < 0)
+        {
+            if (errno == EINTR || errno == EAGAIN)
+                continue;
+            return;
+        }
+        buf += n;
+        len -= (size_t) n;
+    }
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+static void
+mcview_img_print_message (WView *view, const char *msg)
+{
+    const WRect *r = &view->data_area;
+
+    tty_setcolor (VIEW_NORMAL_COLOR);
+    widget_gotoyx (view, r->y + r->lines / 2, r->x + MAX (0, (r->cols - str_term_width1 (msg)) / 2));
+    tty_print_string (str_fit_to_term (msg, r->cols, J_LEFT_FIT));
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+void
+mcview_img_free (WView *view)
+{
+    g_free (view->img_b64);
+    view->img_b64 = NULL;
+    view->img_size = 0;
+    view->img_error = NULL;
+    view->img_shown = FALSE;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+void
+mcview_display_img (WView *view)
+{
+    const WRect *w = &WIDGET (view)->rect;
+    const WRect *r = &view->data_area;
+    WRect area;
+    gboolean still_shown;
+    GString *seq;
+
+    if (r->lines <= 0 || r->cols <= 0)
+        return;
+
+    /* absolute screen position, 0-based */
+    area.y = w->y + r->y;
+    area.x = w->x + r->x;
+    area.lines = r->lines;
+    area.cols = r->cols;
+    /* Don't touch the last screen line: older iTerm2 moves the cursor below the image
+       and would scroll the whole screen */
+    if (area.y + area.lines >= LINES && area.lines > 1)
+        area.lines--;
+
+    /* The viewer is redrawn often (several times in a row, on focus, before quit...).
+       The image is still on the screen if nothing has been drawn over the data area since
+       it was sent (slang sees it blank) and the screen wasn't fully repainted. */
+    still_shown = view->img_shown && view->img_shown_touch == tty_get_touch_count ()
+        && memcmp (&area, &view->img_shown_rect, sizeof (area)) == 0
+        && tty_region_is_blank (area.y, area.x, r->lines, r->cols);
+
+    mcview_display_clean (view);
+
+    if (still_shown)
+        return;
+
+    view->img_shown = FALSE;
+
+    if (!mcview_img_terminal_supported ())
+    {
+        mcview_img_print_message (view, _("Image mode requires iTerm2"));
+        return;
+    }
+
+    if (view->img_b64 == NULL && view->img_error == NULL)
+        mcview_img_load (view);
+
+    if (view->img_error != NULL)
+    {
+        mcview_img_print_message (view, view->img_error);
+        return;
+    }
+
+    /* Viewer is being closed: the screen will be repainted anyway */
+    if (widget_get_state (WIDGET (WIDGET (view)->owner), WST_CLOSED))
+        return;
+
+    /* Flush the cleared area before drawing over it */
+    tty_refresh ();
+
+    seq = g_string_sized_new (strlen (view->img_b64) + 128);
+    g_string_append (seq, ESC_STR "7");     /* save cursor */
+    g_string_append_printf (seq, ESC_STR "[%d;%dH", area.y + 1, area.x + 1);
+    g_string_append_printf (seq,
+                            ESC_STR "]1337;File=inline=1;size=%zu;width=%d;height=%d;"
+                            "preserveAspectRatio=1;doNotMoveCursor=1:",
+                            view->img_size, area.cols, area.lines);
+    g_string_append (seq, view->img_b64);
+    g_string_append_c (seq, '\a');
+    g_string_append (seq, ESC_STR "8");     /* restore cursor */
+
+    mcview_img_write_tty (seq->str, seq->len);
+    g_string_free (seq, TRUE);
+
+    view->img_shown = TRUE;
+    view->img_shown_touch = tty_get_touch_count ();
+    view->img_shown_rect = area;
 }
 
 /* --------------------------------------------------------------------------------------------- */
