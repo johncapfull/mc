@@ -1,4 +1,4 @@
-# jmc
+# jay_mc
 
 Это мой личный форк репозитория mc из `https://github.com/johncapfull/mc/tree/master`
 
@@ -11,7 +11,12 @@
 
 ## Как собрать
 
+Вызыать `jaymc-build.sh`
 
+--> Соберет в ./src/mc
+
+
+Если хочется совсем руками:
 ```
 ./autogen.sh
 
@@ -20,28 +25,49 @@
 # опционально --disable-debug
 
 make
+```
 
-# --> Соберет в ./src/mc
-
-# Подменяем нашим mc хоумбрющный
+## Подменяем нашим mc хоумбрющный
+```
 cp -rf ./src/mc /opt/homebrew/Cellar/midnight-commander/4.8.33/libexec/bin
+```
 
-
-# Как понять и найти инфу с чем собирали
+## Как понять и найти инфу с чем собирали
+```
 ./mc --configure-options
 ```
 
-
 Где скины:
 /opt/homebrew/Cellar/midnight-commander/4.8.33/share/mc/skins
+
+## Как дебажить
+
+```
+    // при помощи sleep, чтобы было видно что printf пишет:
+    printf("### 1 = %d\n", lc_mcview->mode_flags.img);
+    sleep(3);
+```
+
+## slang VS ncurses
+У mc есть два варианта поддержки рендеринга: slang и ncurses.
+Несмотря на то, что slang более старый и используется по-дефолту при сборке mc на homebrew и ubuntu, я понемногу пробовал перейти на ncurses как основная либа для macos.
+
+`--with-screen=ncurses` - с этим собирается, но выглядит не так прикольно, тк нет double=линий
 
 
 ## Фичи
 
 - Тоггл коммандлайна [in progress] 
+- Пофиксить сортировку без учета регистра, и чтобы файлы с префиксом `_...` нормально были вверху
 - Find: сделать строку поиска контента под строкой имени файла, а не справа
+  (это в диалоге find)
 - Клик третьей копкой мыши переходит по текущему выбранному, чтобы колесиком навигироваться
-- CopyToClipboard в редакторе по alt+c, который забинжен на cmd+c в iterm
+- CopyToClipboard в редакторе по alt+c, который забинжен на cmd+c в iterm (это сделано?)
+
+- MC тормозит на старте, тут воркэраунд есть
+  https://github.com/MidnightCommander/mc/issues/4625
+
+
 - +Выпилен `use_persistent_buffer`, чтобы не висло (все равно общий буфер для cmdbar / ctrl+o не работает)
 - +Xcode project (delme) -> deprecated, переехали в саблайм + clangd.
 
